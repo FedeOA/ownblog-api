@@ -54,81 +54,77 @@ public class ComentarioServiceImpl implements ComentarioService {
 				.map(this::mapComentarioToComentarioResponseDTO);
 	}
 
-	/**
-	 * 
-	 */
-	@Override
-	public ComentarioResponseDTO getById(Long publicacionId, Long comentarioId) {
+    /**
+     * @param comentarioId
+     * @param publicacionId
+     * @return
+     */
+    @Override
+    public ComentarioResponseDTO getById(Long publicacionId, Long comentarioId) {
 
-		// 1. Se busca la publicacion
-		publicacionService.getEntityById(publicacionId);
+        // 1. Intento traer el comentario asociado a la publicación
+        return mapComentarioToComentarioResponseDTO(obtenerComentarioDePublicacion(publicacionId,comentarioId));
+    }
 
-		// 2. Se busca el comentario
-		Comentario comentario = comentarioRepository.findById(comentarioId)
-				.orElseThrow(() -> new ResourceNotFoundException("Comentario", "id", comentarioId));
+    /**
+     *
+     */
+    @Override
+    public ComentarioResponseDTO update(Long publicacionId, Long comentarioId, ComentarioRequestDTO requestDTO) {
 
-		// 3. Se valida que el comentario pertenezca a la publicacion
-		validarRelacion(publicacionId, comentario);
+        // 1. Intento traer el comentario asociado a la publicación
+        Comentario comentario = obtenerComentarioDePublicacion(publicacionId,comentarioId);
 
-		return mapComentarioToComentarioResponseDTO(comentario);
-	}
+        // 2. Se actualiza el comentario
+        comentario.setNombre(requestDTO.getNombre());
+        comentario.setEmail(requestDTO.getEmail());
+        comentario.setCuerpo(requestDTO.getCuerpo());
 
-	/**
-	 * 
-	 */
-	@Override
-	public ComentarioResponseDTO update(Long publicacionId, Long comentarioId, ComentarioRequestDTO requestDTO) {
+        Comentario comentarioActualizado = comentarioRepository.save(comentario);
 
-		// 1. Se busca la publicacion
-		publicacionService.getEntityById(publicacionId);
+        return mapComentarioToComentarioResponseDTO(comentarioActualizado);
+    }
 
-		// 2. Se busca el comentario
-		Comentario comentario = comentarioRepository.findById(comentarioId)
-				.orElseThrow(() -> new ResourceNotFoundException("Comentario", "id", comentarioId));
+    @Override
+    public void delete(Long publicacionId, Long comentarioId) {
 
-		// 3. Se valida que el comentario pertenezca a la publicacion
-		validarRelacion(publicacionId, comentario);
+        // 1. Intento traer el comentario asociado a la publicación
+        Comentario comentario = obtenerComentarioDePublicacion(publicacionId,comentarioId);
 
-		// 4. Se actualiza el comentario
-		comentario.setNombre(requestDTO.getNombre());
-		comentario.setEmail(requestDTO.getEmail());
-		comentario.setCuerpo(requestDTO.getCuerpo());
-
-		Comentario comentarioActualizado = comentarioRepository.save(comentario);
-
-		return mapComentarioToComentarioResponseDTO(comentarioActualizado);
-	}
-
-	@Override
-	public void delete(Long publicacionId, Long comentarioId) {
-
-		// 1. Se busca la publicacion
-		publicacionService.getEntityById(publicacionId);
-
-		// 2. Se busca el comentario
-		Comentario comentario = comentarioRepository.findById(comentarioId)
-				.orElseThrow(() -> new ResourceNotFoundException("Comentario", "id", comentarioId));
-
-		// 3. Se valida que el comentario pertenezca a la publicacion
-		validarRelacion(publicacionId, comentario);
-
-		// 4. Se elimina el comentario
-		comentarioRepository.delete(comentario);
-	}
+        // 2. Se elimina el comentario
+        comentarioRepository.delete(comentario);
+    }
 
 	/**
-	 * 
+	 * @param comentarioId
 	 * @param publicacionId
-	 * @param comentario
+	 * @return
 	 */
-	private void validarRelacion(Long publicacionId, Comentario comentario) {
-		if (!comentario.getPublicacion().getId().equals(publicacionId)) {
-			throw new BadRequestException(COMENTARIO_NO_PERTENECE);
-		}
+	private Comentario obtenerComentarioDePublicacion(Long publicacionId, Long comentarioId){
+
+		// Valido si el comentario existe y esta relacionado con la publicacion
+		return comentarioRepository.findByIdAndPublicacionId(comentarioId, publicacionId)
+				.orElseThrow(() -> {
+					// valido si existe
+					validarExistencia(comentarioId);
+					// si existe no pertenece a la publicacion
+					return new BadRequestException(
+							COMENTARIO_NO_PERTENECE
+					);
+				});
 	}
 
+    /**
+     * @param comentarioId
+     */
+    private void validarExistencia(Long comentarioId) {
+        if (comentarioRepository.findById(comentarioId).isEmpty()) {
+            throw new ResourceNotFoundException("Comentario", "id", comentarioId);
+        }
+    }
+
 	/**
-	 * 
+	 *
 	 * @param comentarioRequestDTO
 	 * @return
 	 */
@@ -137,7 +133,7 @@ public class ComentarioServiceImpl implements ComentarioService {
 	}
 
 	/**
-	 * 
+	 *
 	 * @param comentario
 	 * @return
 	 */
